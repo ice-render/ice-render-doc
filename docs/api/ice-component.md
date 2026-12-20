@@ -85,9 +85,19 @@ sidebar_position: 2
 |---|---|
 | `setState(newState)` | 更新 state（自动标脏） |
 | `render()` | 渲染自身 |
-| `renderTo(targetCtx, baseMatrix?)` | 渲染到外部上下文 |
+| `renderTo(targetCtx, baseMatrix?)` | 把**组件自己**渲染到外部上下文（`baseMatrix` 把世界盒平移到目标上下文原点）——**不遍历子组件**；要用子树离屏请用 `renderSubtreeTo` |
 | `isEffectivelyVisible()` | 整链可见性（父链上 display 全为 true） |
 | `measure()` / `refreshParams()` | 度量与参数刷新 |
+
+### 离屏渲染子树
+
+```js
+import { renderSubtreeTo } from 'ice-render';
+
+renderSubtreeTo(group, ctx, baseMatrix); // 递归画整棵子树（先父后子，同级派生件在前、各自按 zIndex 升序）
+```
+
+`renderSubtreeTo(component, ctx, baseMatrix?)`（4.3.0 新增）按**与渲染队列 / SVG 导出同源**的绘制次序递归子树，离屏结果与上屏逐像素一致；对复合组件（`ICEGroup` 子类）只调一次 `component.renderTo()` 只会得到空白位图（子组件由渲染队列逐个绘制）。
 
 ### 坐标与变换
 

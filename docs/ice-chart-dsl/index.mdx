@@ -10,9 +10,9 @@ keywords:
 ---
 import LiveExample from '@site/src/components/LiveExample';
 
-# ice-chart-dsl · 图表 JSON DSL（当前 v0.6.2）
+# ice-chart-dsl · 图表 JSON DSL（当前 v0.6.5）
 
-:::info 🔌 DSL 层 · 应用级 · 让 AI Agent 用「一张表 + encoding」编译出 ChartOption（当前 v0.6.2）
+:::info 🔌 DSL 层 · 应用级 · 让 AI Agent 用「一张表 + encoding」编译出 ChartOption（当前 v0.6.5）
 本页属于 ice-render 家族的**应用层**：它是图表库 `ice-chart` 之上的一层「意图翻译器」，只负责把一份 JSON 意图翻译成 `ChartOption`，渲染与交互依旧交给图表层与引擎内核。想了解底层引擎本身，请看左侧「ice-render 引擎」分组。
 
 它补的是一份手写 `ChartOption` 不做、而模型最容易写错的三件事：
@@ -23,7 +23,7 @@ import LiveExample from '@site/src/components/LiveExample';
 **编译产物就是一份普通的 `ChartOption`**——悬停、缩放、框选、序列化、跨图联动全部照旧。
 :::
 
-**ice-chart-dsl 是 `ice-chart` 图表库的 agent 友好层（当前 `@damoqiongqiu/ice-chart-dsl` v0.6.2）。** 它守住三条明确的增量，而不是「把 option 换个写法」：
+**ice-chart-dsl 是 `ice-chart` 图表库的 agent 友好层（当前 `@damoqiongqiu/ice-chart-dsl` v0.6.5，跟版 `ice-chart` 0.30.16+）。** 它守住三条明确的增量，而不是「把 option 换个写法」：
 
 :::warning 0.6.0 是破坏性版本：`kind: 'candlestick'` 已移除
 金融交易类图表不再由 `ice-chart` 承载（上游 `ice-chart@0.28.0` 已删掉内置的 `candlestick` 系列与
@@ -149,13 +149,17 @@ const { chart, option, diagnostics } = renderChartDsl('canvas', dsl);
 
 ## `kind` 覆盖表
 
-来自 `CHART_DSL_KINDS`（支持的图表类型）。其中**走 data/encoding 编译路径**的进 `CHART_DSL_COMPILED_KINDS`，其余（`treemap` / `graph` / `boxplot` 等）走 `series` 直通：
+来自 `CHART_DSL_KINDS`（共 **22** 种图表类型）。其中 **18 种走 data/encoding 编译路径**（`CHART_DSL_COMPILED_KINDS`），其余 4 种（`treemap` / `graph` / `boxplot` / `parametric`）走 `series` 直通：
 
 | kind | 需要的通道 | 说明 |
 | --- | --- | --- |
 | `line` / `area` | `x` + `y`（+ `series`） | 数值 x 自动用数值轴 + `[x, y]` 数据点 |
 | `bar` | `x` + `y`（+ `series`） | 堆叠用 `options.stack` |
 | `scatter` | `x` + `y`（+ `size`） | 绑 `size` 即气泡图 |
+| `violin` / `beeswarm` | `x`（分组）+ `y`（观测值）（+ `series`） | 一张「组 + 观测值」明细表直接编译成密度轮廓 / 逐点避让；`series` 拆多组对比 |
+| `hexbin` | `x` + `y`（都要数值，+ `size` 权重） | 两列点表直接编成蜂窝分箱；提示框按格子而非原始点 |
+| `calendar` | `x`（日期列）+ `y`（数值列）（+ 顶层 `calendar`） | 一行一天，编成 `{ date, value }` 明细；日期解析交给 core（UTC 对齐、同日取和），排布 / 配色走 `calendar` 或 `options.calendar` |
+| `alluvial` | `axes`（按顺序的轴列名，≥2）+ `value`（流量列，可选）（+ 顶层 `alluvial`） | 多轴分类流：编译器把表格行转成记录对象数组，排序 / 间距 / 配色走 `alluvial` |
 | `pie` | `name` + `value` | 负值会被警告（饼图不表达负值） |
 | `radar` | `x`（指标）+ `y`（数值）+ `series` | 指标名从 x 列推，上限自动取整到好看刻度 |
 | `heatmap` | `x` + `y`（两个类目列）+ `value` | 二维矩阵表直接画 |
@@ -164,6 +168,8 @@ const { chart, option, diagnostics } = renderChartDsl('canvas', dsl);
 | `sankey` | `source` + `target` + `value` | 一张「起点 / 终点 / 流量」的连线表 |
 | `function` | `expression`（+ `domain` / `params`） | 不需要 data，画 `y = f(x)` |
 | `treemap` / `graph` / `boxplot` / `parametric` | 直给 `series` | 不在编译清单内，走 `series` 直通 |
+
+**面板矩阵（数据驱动分面，0.6.3）**：顶层 `matrix: { rows, columns, gap? }` 按 `encoding.series` 拆出来的每个分组（或多列 `y`）依次落进一块面板，面板下标由编译器分配 —— 「一张表按渠道拆成六块」那种意图级能力就放在 DSL 这一层。只对直角坐标有意义；没东西可分 / 分组比面板多 / 非直角场景分别给 `matrix-single-panel`、`matrix-too-few-panels`、`matrix-ignored`。
 
 **直通**：`series` 字段直给 `option.series`（给了它就跳过 data/encoding）。**逃生舱**：`options` 里的键覆盖编译结果（`series` 除外，避免半替换产出四不像），DSL 跟不上核心演进时仍有路可走。
 
@@ -179,6 +185,7 @@ const { chart, option, diagnostics } = renderChartDsl('canvas', dsl);
 | `color` / `size` | 逐项配色 / 气泡大小（热力图的数值列也走这里） |
 | `name` / `value` | 名称列 / 数值列（饼图、漏斗、仪表盘、水位球等单值类型） |
 | `source` / `target` / `total` | 桑基起点 / 终点、瀑布合计标记列 |
+| `axes` / `value` | 多轴分类流的轴列（按顺序，至少 2 个）/ 流量列（`alluvial`；不绑按每条记录算 1） |
 
 **标注（`annotation`，与 `encoding` 平级）**是坐标系上的图层，不是新图表类型——目标线 / 阈值线 / 异常点 / 目标区间：
 
@@ -236,6 +243,12 @@ const { chart, option, diagnostics } = renderChartDsl('canvas', dsl);
 | `annotation-non-cartesian` | warning | 非直角坐标系给了标注 |
 | `missing-annotation-value` / `invalid-annotation-*` | error | 标注缺值 / 结构不对（带 `annotation.lines[0].value` 这类路径） |
 | `annotation-value-type` / `annotation-unknown-category` / `annotation-empty-area` | warning | 数值轴写了非数字 / 类目不存在 / 区间宽度为 0 |
+| `unknown-annotation-field` | warning | `annotation` 里的未知字段会被忽略（只有 lines / points / areas） |
+| `series-overrides-data` / `passthrough-kind` | warning | 同时给了 `series` 和 `data`（直通）；kind 不支持编译需走 `series` 直通 |
+| `calendar-unparseable-date` | warning | 日历格子读到不像日期的值（core 会跳过，不因此编译不过） |
+| `invalid-axes` / `alluvial-axes-too-few` | error | `axes` 写成单个列名 / 轴少于 2 个 |
+| `alluvial-single-category` / `alluvial-missing-axis-value` | warning | 某轴只有 1 个类目 / 行里缺轴值（会被跳过） |
+| `invalid-matrix` / `matrix-single-panel` / `matrix-too-few-panels` / `matrix-ignored` | error/warning | 矩阵配置不合法 / 没东西可分 / 分组比面板多 / 非直角坐标场景 |
 
 > 公式类会**采样一遍再诊断**：静态检查抓语法错误，运行层抓「整段开不出来」「输出恒定」——这两类恰恰是「公式写错但没报错」最常见的表现。诊断格式化用 `formatDiagnostics(result)`。
 

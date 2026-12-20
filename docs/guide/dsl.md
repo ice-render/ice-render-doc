@@ -80,16 +80,18 @@ import DSLCanvas from '@site/src/components/DSLCanvas';
 }
 ```
 
-## 两层 DSL
+## 四套 DSL
 
-ice-render 家族提供两套互补的 DSL，按场景选择：
+ice-render 家族提供四套互补的 DSL，按场景选择：
 
 | DSL | 适用场景 | Agent 产出 | 渲染入口 |
 |---|---|---|---|
 | **ice-render-dsl** | 通用节点 / 边图：流程图、拓扑图、依赖图、分组容器、图片、渐变、简单动画 | `nodes` / `edges` / `options` | `ICEDSL.renderDsl(canvas, dsl)` |
 | **ice-entity-designer-dsl** | 领域建模，七种 `kind`：ER（实体 / 字段 / 约束 / 关系 / 外键 / join 表）、流程图、BPMN 2.0、UML 类图、状态机、甘特、电力一次系统图 | `kind` + `nodes` / `edges`（ER 用 `entities` / `relations`） | `ICEDSL.renderDsl(canvas, dsl)` |
+| **ice-chart-dsl** | 通用图表（22 种 `kind`：line / area / bar / pie / scatter / radar / heatmap / sankey / treemap / gauge / boxplot / violin / beeswarm / hexbin / calendar / alluvial / waterfall / funnel / graph / function / parametric / liquid） | 一张表 + `encoding`（+ 可选 `annotation`） | `compileChartDsl(dsl)` → `ICEChart.createChart` |
+| **ice-web-components-dsl** | 表单：一份扁平 `fields[]`（输入 / 选择 / 日期 / 开关 等） | `{ fields: [...] }` | 编译为 `ICEForm` 配置交给 `ice-web-components` |
 
-两者都遵守同一套「JSON-first、零命令式 API」原则：Agent 只写数据，引擎负责渲染。
+四套都遵守同一套「JSON-first、零命令式 API」原则：Agent 只写数据，引擎 / 产品负责渲染。
 
 ```mermaid
 flowchart LR
@@ -98,11 +100,15 @@ flowchart LR
   subgraph D["ice-render 家族 DSL"]
     D1["ice-render-dsl<br/>通用节点 / 边图"]
     D2["ice-entity-designer-dsl<br/>ER / BPMN / UML / 状态机 / 甘特 / 电力"]
+    D3["ice-chart-dsl<br/>图表"]
+    D4["ice-web-components-dsl<br/>表单"]
   end
   D --> R["ice-render 引擎 / 家族产品"]
   R --> C["画布直出 / 服务端渲染 / 测试"]
   D1 -.->|"renderDsl"| A1["通用图场景"]
   D2 -.->|"renderDsl"| A2["领域建模场景"]
+  D3 -.->|"compileChartDsl"| A3["图表场景"]
+  D4 -.->|"fields → form"| A4["表单场景"]
 ```
 
 ### ice-render-dsl（通用图）

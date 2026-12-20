@@ -11,14 +11,14 @@ keywords:
   - "零依赖"
   - "ICE Render"
 ---
-# ICE Render · 雪花渲染器（当前 v4.3.0）
+# ICE Render · 雪花渲染器（当前 v4.3.1）
 
 **ICERender** 是一个用纯 TypeScript 编写的 Canvas 2D 交互图形渲染引擎，面向 ER 图、流程图、拓扑图等图编辑场景。它借鉴了 React 的组件模型与 W3C 的事件模型，提供嵌套坐标系、序列化、动画与 Visio 风格连接线，运行时零依赖（gl-matrix 在构建期内联）。
 
 :::tip 本文档站分三层
 - **引擎层（ice-render）** —— 本站核心，左侧「ice-render 引擎」分组：介绍 / 快速上手 / 指南 / 架构设计 / API 参考 / 二次开发。讲「渲染引擎本身怎么用、怎么实现」。
 - **应用层（家族产品）** —— 基于引擎内核封装的上层产品，左侧「家族产品 · 应用层」分组：Entity Designer（ER 建模）、ice-chart（图表）、ice-trading-chart（K 线 / 交易）、ice-web-components（Canvas UI）、ice-smart-water（智慧水务）、ice-game（游戏厅）、ice-agent-console（AG-UI 控制台）。
-- **DSL 层** —— 让 AI Agent 只产出 JSON 就能驱动引擎 / 产品，左侧「2.8 DSL 层」分组：ice-render-dsl（引擎级）、ice-chart-dsl（图表）、ice-entity-designer-dsl（领域建模）。
+- **DSL 层** —— 让 AI Agent 只产出 JSON 就能驱动引擎 / 产品，左侧「2.8 DSL 层」分组：ice-render-dsl（引擎级）、ice-chart-dsl（图表）、ice-entity-designer-dsl（领域建模）、ice-web-components-dsl（表单）。
 - 一句话：**引擎提供坐标系 / 事件 / 渲染 / 序列化等底座；DSL 层让 Agent 只写数据；产品在其上收敛出领域能力。** 想搞懂底层，看「ice-render 引擎」；想直接拿来用，看「家族产品」；想让 Agent 接入，看「DSL 层」与 [DSL 与 AI Agent 接入](/docs/guide/dsl)。
 :::
 
@@ -28,6 +28,7 @@ graph TD
     D1["ice-render-dsl<br/>引擎级通用图"]
     D2["ice-chart-dsl<br/>图表"]
     D3["ice-entity-designer-dsl<br/>领域建模"]
+    D4["ice-web-components-dsl<br/>表单"]
   end
   subgraph APP["应用层 · 家族产品"]
     A1["Entity Designer"]
@@ -46,6 +47,7 @@ graph TD
   D1 --> A1
   D2 --> A2
   D3 --> A1
+  D4 --> A3
 ```
 
 :::info 🤝 已无缝对接 AG-UI —— AI Agent 直接驱动画布
@@ -89,7 +91,11 @@ ICE 系列原生对接 **AG-UI** 协议：Agent 的事件流（`run started` / `
 - **序列化与动画**：稳定 typeId（`namespace:Type`，如 `ice-render:Rect`，重复注册明确抛错）、keyframes 关键帧动画、弹簧缓动（spring 三档）
 - **子树不透明度**：`state.opacity ∈ [0,1]` 作用于组件自身及所有后代，淡入淡出 Modal / Drawer / Message 整棵子树生效（`opacity≠1` 自动走非不透明落墨，不进离屏缓存）
 - **生命周期**：`ICE.destroy()` 与幂等 `init()`（可直接传 `HTMLCanvasElement` / `CanvasRenderingContext2D`），适配 React StrictMode 双挂载与 SPA 卸载重挂，销毁后可重新 init
-- **工程化**：174 个测试套件、1461 个用例、Playwright 视觉回归（111 条）、四套性能/内存微基准、publint + attw 发布门禁
+- **工程化**：170+ 个测试套件（含渲染 / 交互 / 序列化 / 动画 / 虚拟化）、Playwright 视觉回归、四套性能/内存微基准、publint + attw 发布门禁
+
+## 4.3.1 新特性速览（连线标签旋转 + 4.3.0 出图通道）
+
+- **4.3.1**：连线标签新增旋转入口 `style.label.angle`（弧度，绕标签中心，与 `arrowAngel` 同一口径；竖线上的长标注转 90° 后不再横向压线）。`__labelMetrics()` 返回旋转后的 AABB（脏区擦除 / 离屏缓存范围按 AABB 算，旋转后不留残影），绘制与 SVG 导出（`<g transform="rotate(...)">`）同源；非法角度按 0 处理、默认不写这个键。详见 [07 · 交互与动画](/docs/architecture/interaction-animation) 与 [06 · 序列化](/docs/architecture/serialization)。
 
 ## 4.3.0 新特性速览（出图通道：子树渲染 + 路径记录器不再"静默不上屏"）
 
@@ -203,16 +209,17 @@ ice-render 是**引擎底座**；下表其余项目都是**基于它封装的应
 
 | 层级 | 项目 | 说明 |
 |---|---|---|
-| 引擎 | [ice-render](https://www.npmjs.com/package/ice-render) | 核心引擎（本站文档，当前 **v4.3.0**） |
+| 引擎 | [ice-render](https://www.npmjs.com/package/ice-render) | 核心引擎（本站文档，当前 **v4.3.1**） |
 | 引擎（DSL） | [ice-render-dsl](https://www.npmjs.com/package/ice-render-dsl) | **引擎级** JSON-first DSL 层，让 AI Agent 无需学习命令式 API 即可驱动引擎 |
-| 应用 | [ice-chart](https://www.npmjs.com/package/@damoqiongqiu/ice-chart) | 基于引擎的交互式图表库（折线 / 饼 / 雷达 / 桑基 / 关系图等），命中测试与交互全部由引擎承担（当前 **v0.30.12**）；更新流水线已增量维护（一遍归一化 / 类目域增量 / 点集复用）+ `chart.batch()` 同帧批合并 |
-| 应用 | [ice-trading-chart](https://www.npmjs.com/package/ice-trading-chart) | 构建在 **ice-chart** 之上的交易语义层（当前 **v0.4.6**）：K 线 / 影线命中 / 含影线的价格轴量程 / 成交量副图 / 盘口 / 画线 / 实时行情；列存与环形缓冲支撑十万根窗口的实时追加，一帧里的多次追加走 `chart.batch()` |
+| 应用 | [ice-chart](https://www.npmjs.com/package/@damoqiongqiu/ice-chart) | 基于引擎的交互式图表库（折线 / 饼 / 雷达 / 桑基 / 关系图等），命中测试与交互全部由引擎承担（当前 **v0.30.22**）；更新流水线已增量维护（一遍归一化 / 类目域增量 / 点集复用）+ `chart.batch()` 同帧批合并；0.30.20+ 新增 `percent` / `indexed` / `invert` 轴，0.30.22 修正类目轴虚拟派生系列的可见窗口（1M 根缩放单帧 16–20ms → ~1.4ms） |
+| 应用 | [ice-trading-chart](https://www.npmjs.com/package/ice-trading-chart) | 构建在 **ice-chart** 之上的交易语义层（当前 **v0.6.8**）：K 线（12 种渲染形态）/ 24 个内置指标与控制器 / 16 种画线工具 / 盘口 / 多图布局·对比·导出 / 预警与回放 / 交易层 / 实时行情（WS 断线自动 REST 降级 + 解析抽象层）；列存与环形缓冲支撑十万到百万根实时流 |
 | 应用（DSL） | [ice-chart-dsl](https://www.npmjs.com/package/@damoqiongqiu/ice-chart-dsl) | 图表 DSL：一张表 + `encoding` 编译成 `ChartOption`，带结构化诊断 |
-| 应用 | [ice-entity-designer](https://www.npmjs.com/package/ice-entity-designer) | 基于引擎的可视化建模工具集（当前 **v0.12.2**）：9 个域包（ER / 流程图 / BPMN / UML / 状态机 / 甘特 / 电力一次 / 电力二次 / 给水排水），随包附带 ice-render 内核 |
+| 应用 | [ice-entity-designer](https://www.npmjs.com/package/ice-entity-designer) | 基于引擎的可视化建模工具集（当前 **v0.13.0**）：9 个域包（ER / 流程图 / BPMN / UML / 状态机 / 甘特 / 电力一次 / 电力二次 / 给水排水 38 种符号·11 种介质），随包附带 ice-render 内核 |
 | 应用（DSL） | [ice-entity-designer-dsl](https://www.npmjs.com/package/ice-entity-designer-dsl) | 领域 DSL：七种 `kind` 的 JSON 文档，供 Agent 生成并渲染为可继续编辑的设计器实例 |
-| 应用 | [ice-web-components](https://www.npmjs.com/package/ice-web-components) | 仿 Swing 风格的 Canvas 原生 UI 组件库（86 个组件，Bootstrap 5 令牌主题）；**暂无配套 DSL，走命令式组件 API** |
+| 应用 | [ice-web-components](https://www.npmjs.com/package/ice-web-components) | 仿 Swing 风格的 Canvas 原生 UI 组件库（84 个组件，Bootstrap 5 令牌主题）；配套 **`ice-web-components-dsl`**（0.6.4，扁平 `fields[]` 表单 DSL） |
+| 应用（DSL） | [ice-web-components-dsl](https://www.npmjs.com/package/ice-web-components-dsl) | 表单 JSON DSL：让 Agent 用一份扁平 `fields[]` 编译出 ICE 表单配置 |
 | 应用 | [ice-smart-water](https://github.com/ice-render/ice-smart-water) | 智慧水务运行控制台（当前 **v0.1.0**）：工艺设计 + 运行监视；演示型「应用层样板」，渲染 / 图表 / 控件 / 设计器全取自家族「四件套」 |
-| 应用 | [ice-game](https://github.com/ice-render/ice-game) | ICE 游戏厅（当前 **v0.1.0**）：掌机四卡带（俄罗斯方块 / 贪吃蛇 / 2048 / CHIP-8）+ 可开机 Windows XP 桌面（含扫雷）；零位图、全 canvas 绘制 |
+| 应用 | [ice-game](https://github.com/ice-render/ice-game) | ICE 游戏厅（当前 **v0.1.0**）：自研打砖块 + 掌机四卡带（俄罗斯方块 / 贪吃蛇 / 2048 / CHIP-8）+ 可开机 Windows XP 桌面（含扫雷）；零位图、全 canvas 绘制 |
 | 应用 | [ice-agent-console](https://github.com/ice-render/ice-agent-console) | AG-UI 事件流驱动 ICE 画布的控制台（当前 **v0.1.0**）：agent 的事件流直接驱动 Canvas，绘图区即页面主体 |
 
 ## AI Agent 接入：JSON-first DSL ⭐

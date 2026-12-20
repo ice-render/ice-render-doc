@@ -199,6 +199,23 @@ const slot = new ICE.ICELinkSlot({ /* 五向吸附 */ });
 
 连线可以携带 label 文本，标签矩形会计入连线包围盒（拖拽命中、脏区计算都正确）。
 
+标签可以绕自身中心旋转（`style.label.angle`，**弧度**，与 `arrowAngel` 同一口径；4.3.1 起）：
+
+```js
+new ICE.ICEVisioLink({
+  label: 'DN1000 污水',
+  style: {
+    label: {
+      offset: [12, 0],          // 先按偏移挪开
+      angle: -Math.PI / 2,      // 再绕标签中心转 90°（自下而上读）
+    },
+  },
+});
+```
+
+典型用法是**竖线上的长标注**：横排太宽会压住线条，转 90° 后横向只占字高，稍微偏移就能完全离开线。
+`__labelMetrics()` 返回的是**旋转后的 AABB**（`|w·cos| + |h·sin|` / `|w·sin| + |h·cos|`，脏区擦除与离屏缓存都用它），同时保留未旋转的 `w / h` 供绘制与 SVG 导出（`<g transform="rotate(...)">`）；非法角度按 `0` 处理，默认不写这个键。
+
 ## 蚂蚁线（marching ants）
 
 所有连线（以及普通图元）支持虚线流动动画：
