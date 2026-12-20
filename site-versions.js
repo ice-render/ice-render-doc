@@ -10,7 +10,7 @@ module.exports = {
   entityDesigner: '0.13.0',
   iceChart: '0.30.22',
   iceTradingChart: '0.6.8',
-  iceWebComponents: '1.22.4',
+  iceWebComponents: '1.22.5',
   // DSL 兄弟包（ice-chart / ice-entity-designer 落地页与生态表引用）
   iceChartDsl: '0.6.5',
   entityDesignerDsl: '0.0.38',
