@@ -1,3 +1,5 @@
+/*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */
+
 //! 移动类事件触发频率极高，不执行 findTargetComponent()；
 
 //! 键盘事件必须先选中组件再派发才有意义，同样不做命中检测。

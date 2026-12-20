@@ -10,9 +10,9 @@ keywords:
 ---
 import LiveExample from '@site/src/components/LiveExample';
 
-# Entity Designer · ER 图设计器（当前 v0.12.2）
+# Entity Designer · ER 图设计器（当前 v0.13.0）
 
-:::info 🧩 应用层 · 基于 ice-render 引擎 v4.3.0 封装（当前 v0.12.2）
+:::info 🧩 应用层 · 基于 ice-render 引擎 v4.3.1 封装（当前 v0.13.0）
 本页属于 ice-render 家族的**应用层**产品：复用引擎内核（坐标系 / 事件 / 渲染 / 序列化），在其上收敛出 ER 建模领域能力。想了解底层引擎本身，请看左侧「ice-render 引擎」分组。
 :::
 
@@ -69,10 +69,11 @@ npm install ice-render ice-entity-designer
 
 ### 在浏览器里（无构建，UMD 全局 `IED`）
 
-把 `ice-entity-designer/dist/index.umd.js` 放到页面里（内核已 inline 进该 UMD，无需单独引 ice-render），用全局 `IED` 命名空间：
+先加载引擎 UMD，再加载设计器 UMD（`ice-render` 是设计器的 peer 依赖，不会被内联进设计器产物），用全局 `IED` 命名空间：
 
 ```html
 <canvas id="canvas-1" width="1200" height="800"></canvas>
+<script src="./ice-render.umd.js"></script>
 <script src="./ice-entity-designer.umd.js"></script>
 <script>
   const ice = new IED.ICE().init('canvas-1');
@@ -253,9 +254,11 @@ if (issues.length === 0) {
 
 ### 给水排水工艺流程图（Water）
 
-<LiveExample html="/ied/water-editor.html" height={700} note="AAO 市政污水厂主线：34 个单元 / 37 段管线（含仪表信号线与动力线）、工艺校验（进出线 / 介质管径 / 在线监测 / 污泥出路 / 内回流）+ 流径分析；`ice-smart-water` 应用样板用的就是这一套符号与校验规则" />
+<LiveExample html="/ied/water-editor.html" height={700} note="AAO 市政污水厂主线：34 个单元 / 37 段管线（含仪表信号线与动力线）、38 种符号 / 11 种介质的完整符号库、工艺校验（进出线 / 介质管径 / 在线监测 / 污泥出路 / 内回流）+ 流径分析；`ice-smart-water` 应用样板用的就是这一套符号与校验规则" />
 
-<LiveExample html="/ied/water-symbols.html" height={520} note="31 种给排水符号图例（含业务语义：作用 / 设计关注 / 巡检要点）" />
+<LiveExample html="/ied/water-symbols.html" height={520} note="38 种给排水符号图例（含业务语义：作用 / 设计关注 / 巡检要点）；0.13.0 补齐闸门 / 堰门 / 拍门 / 巴氏计量槽 / 紫外消毒 / 砂水分离器 / 栅渣压榨机 7 个图元，在线分析仪支持功能代号（DO / TU / CL / pH / ML / AN / COD / ORP / TP / TN）" />
+
+**0.13.0 给排水域增量**：符号库 31 → **38 种**（新增 `gate` 闸门 / `weirGate` 堰门 / `flapGate` 拍门 / `parshallFlume` 巴氏计量槽 / `uvDisinfection` 紫外消毒装置 / `gritSeparator` 砂水分离器 / `screeningsUnit` 栅渣压榨机），介质 9 → **11 种**（新增 `backwash` 反冲洗水、`reclaimed` 中水回用），在线分析仪支持 `state.analyzerCode` 功能代号（不配时仍画 `A`，与旧快照逐像素一致）；闸门 / 堰门纳入「可开闭」集合，关位会影响流径判定。`examples/water-large.html`（超大图纸虚拟文档）与 `examples/worker-mirror.html`（Worker 镜像渲染）也在仓库 `examples/` 下。
 
 > 这些域包同样有对应的 JSON DSL（`kind` 取 'flowchart' / 'bpmn' / 'uml' / 'statechart' / 'gantt' / 'power'），详见 [ice-entity-designer-dsl](https://www.npmjs.com/package/ice-entity-designer-dsl)。
 

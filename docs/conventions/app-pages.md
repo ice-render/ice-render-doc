@@ -69,9 +69,9 @@ shell.refresh()  → page.onUpdate()        ←   ★ 页面在这里把新数�
 | 你要做的东西 | 用哪一层 | 从哪抄 |
 |---|---|---|
 | 叶子控件（按钮 / 输入 / 表格 / 弹窗 / 日期…） | `ice-web-components`（`ICEWidget` 子类） | [写一个自己的组件](../ice-web-components/guides/custom-components)、`examples/custom-component.html` |
-| 整页结构（顶栏 / 侧栏 / 卡片 / 多个控件） | `ICEContainer` 子类 —— **本页** | `ice-smart-water/src/view/pages/*.ts`（12 页） |
-| 画布上的自由图形（流程图 / ER / 工艺图 / 甘特 / 状态机） | `ice-entity-designer`（设计器 + 域包） | `ice-entity-designer/examples/*.html`（11 页） |
-| 数据可视化（折线 / 柱 / 饼 / 桑基 / 箱线…） | `ice-chart`（需要 agent 生成时加 `ice-chart-dsl`） | `ice-chart/examples/*.html`（30 页） |
+| 整页结构（顶栏 / 侧栏 / 卡片 / 多个控件） | `ICEContainer` 子类 —— **本页** | `ice-smart-water/src/view/pages/*.ts`（14 页） |
+| 画布上的自由图形（流程图 / ER / 工艺图 / 甘特 / 状态机） | `ice-entity-designer`（设计器 + 域包） | `ice-entity-designer/examples/*.html`（13 页） |
+| 数据可视化（折线 / 柱 / 饼 / 桑基 / 箱线…） | `ice-chart`（需要 agent 生成时加 `ice-chart-dsl`） | `ice-chart/examples/*.html`（37 页） |
 | 一个小游戏页面 | `ice-game` 的 `GamePage` | `ice-game/src/games/breakout/main.ts` |
 | **让 agent 直接生成界面** | 对应 DSL（JSON 文档 + 结构化诊断，校验器永不抛） | 各 DSL 仓的 `skills/*/SKILL.md` |
 | `new ICE().init()` + `addChild` 直接用引擎原语 | **只有写库 / 写组件时**才用；应用页面不要 | 引擎仓文档 |

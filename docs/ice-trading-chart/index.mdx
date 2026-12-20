@@ -1,6 +1,6 @@
 ---
 sidebar_position: 1
-description: "ice-trading-chart（交易图表库）：构建在 ice-chart 之上的 K 线 / 盘口 / 画线 / 实时行情层，列存与环形缓冲支撑十万根窗口的实时追加。"
+description: "ice-trading-chart（交易图表库）：构建在 ice-chart 之上的 K 线 / 盘口 / 指标 / 画线 / 交易执行 / 实时行情层，内置 WS + REST 降级与可组合解析抽象，列存与环形缓冲支撑百万根窗口的实时追加。"
 keywords:
   - "ice-trading-chart"
   - "K 线"
@@ -8,17 +8,19 @@ keywords:
   - "交易图表"
   - "盘口"
   - "实时行情"
+  - "WebSocket"
+  - "REST 降级"
   - "Canvas"
 ---
 import LiveExample from '@site/src/components/LiveExample';
 
-# ice-trading-chart · 交易图表库（当前 v0.4.6）
+# ice-trading-chart · 交易图表库（当前 v0.6.8）
 
-:::info 🧩 应用层 · 基于 ice-chart v0.30.12 + ice-render 引擎 v4.3.0 封装（当前 v0.4.6）
+:::info 🧩 应用层 · 基于 ice-chart v0.30.22 + ice-render 引擎 v4.3.1 封装（当前 v0.6.8）
 本页属于 ice-render 家族的**应用层**产品，而且是家族里少见的「**同层再封装**」：`ice-trading-chart → ice-chart → ice-render` 是**单向**依赖，图表库不知道「交易」这件事存在。想了解底层引擎本身，请看左侧「ice-render 引擎」分组。
 :::
 
-**ice-trading-chart 是构建在 `ice-chart` 之上的交易语义层（当前 `ice-trading-chart` v0.4.6）。** 命中测试、事件派发、缩放平移、跨图联动、序列化全部沿用 `ice-chart` / `ice-render`；本包只加交易这一层：K 线（蜡烛 + 影线）的解析与命中、OHLC 提示框、**含影线**的价格轴量程、成交量副图、真副图栈与指标、盘口、画线工具、实时行情编排。
+**ice-trading-chart 是构建在 `ice-chart` 之上的交易语义层（当前 `ice-trading-chart` v0.6.8）。** 命中测试、事件派发、缩放平移、跨图联动、序列化全部沿用 `ice-chart` / `ice-render`；本包只加交易这一层：K 线的解析与命中、OHLC 提示框、**含影线**的价格轴量程、成交量副图、真副图栈与指标框架、盘口、画线工具、预警与回放、交易执行层、以及**带 REST 降级的实时行情中枢与解析抽象层**。
 
 它为什么值得单独一个包：**通用图表库不该认识盘口**。把「交易」的语义（四价、影线、量、档位、主题色、文案）收敛在这一层之后，`ice-chart` 里既没有「涨跌色」也没有「买卖十档」，而交易应用拿到的又是一个**标准的 `ICEChart` 实例** —— `chart.on(…)` / `chart.setData(…)` / `chart.toJSON()` 的用法与直接用 `ice-chart` 完全一致。
 
@@ -46,17 +48,23 @@ MIT License · 作者：大漠穷秋（damoqiongqiu@126.com）
 
 | 能力 | 说明 |
 | --- | --- |
-| K 线系列 | `type: 'candlestick'`：蜡烛 + 影线，逐项按 `close ≥ open` 上色；命中测试落在**实体或影线**上都算命中该根 |
+| K 线系列与 12 种形态 | `type: 'candlestick'`：蜡烛 + 影线，逐项按 `close ≥ open` 上色；命中测试落在**实体或影线**上都算命中。图表类型注册表 `renderAs` 支持 `candlestick / hollow / ohlc / hlc / columns / heikin / line / step / baseline / area / hlc_area / line_markers`（只换渲染，影线量程、成交量、提示框照旧按 K 线算） |
 | 数据契约 | 对象 `{ x, o, c, l, h }` 或数组 `[开, 收, 低, 高]` 都认，字段名可用 `openField` / `closeField` / `lowField` / `highField` 覆盖（中文表头 `开 / 收 / 低 / 高` 也行）；**读不出的数据项不画**，绝不当成 0 |
 | 价格轴量程 | 默认按全量数据的「最低价的低点 → 最高价的高点」钉 `yAxis.min` / `yAxis.max`（含 6% 留白），**影线不会被裁掉**；窗口式数据源用 `extras.priceRange` 显式给量程 |
-| 成交量副图 | 数据项带 `v` 就自动出现：钉在**第二个 y 轴**、轴域 `[0, ratio × 最大量]`（`ratio` 默认 5，即占绘图区底部 20%）、隐藏刻度，柱宽与蜡烛对齐 |
-| 提示框 | 默认装 OHLC formatter（开盘 / 收盘 / 最低 / 最高，可换文案）；自己写 `tooltip.formatter` 就不覆盖 |
-| 真副图与指标 | `createPaneStack`：多实例 + `linkCharts` 联动 + **横向对齐**（等宽字体 + 定宽刻度标签）；指标 `sma` / `ema` / `bollinger` / `macd` / `rsi` 是纯函数，另有叠加与副图 option 构造器 |
-| 画线工具 | 水平线 / 垂直线 / 趋势线 / 区间矩形，**按数据坐标**存储与持久化（`dump()` / `load()`），缩放平移后按当前比例尺重投影 |
-| 盘口 | `createOrderBook`：买卖十档独立组件，结构只建一次、`update()` 只改数值与深度条宽度（数据没变时一次 DOM 都不写），自带样式与终端主题 |
-| 实时行情 | `createRealtimeHub` + topic 工厂：断线重连（退避 + 抖动）、**重连自动重放订阅**、**按帧合并**、深度增量 `seq` 对账（跳号报 `resync`） |
+| 数值轴比例尺 | 真百分比（`type: 'percent'`，刻度落在整齐百分比上）、指数 100（`type: 'indexed'`）、倒置坐标（`invert: true`）—— 由 `ice-chart` 0.30.20 的 `TransformScale` 提供，交易层 `priceScaleAxis()` 透传 |
+| 成交量副图 | 数据项带 `v` 就自动出现：钉在**第二个 y 轴**、轴域 `[0, ratio × 最大量]`（`ratio` 默认 5，即占绘图区底部 20%）、隐藏刻度，柱宽与蜡烛对齐；对带 `id` 的 K 线源 `appendData` 时**自动量柱跟随**（同批追加 `<id>__volume`，旧的手动同推写法识别为重复忽略） |
+| 提示框与读数 | 默认装 OHLC formatter；`createOhlcReadout` 给「光标 / 最后一根」的读数（开高低收 / 量 / 涨跌额 / 涨跌幅） |
+| 真副图与指标框架 | `createPaneStack`：多实例 + `linkCharts` 联动 + 横向对齐 + 隐藏块（`setPaneVisible`）+ 运行中调权重；**指标描述符注册表 + 控制器**（参数归一化、副图轴域、可见窗口量程、参数表单 / 选择器 / 模板库自动生成），内置 **24 个指标** |
+| 画线工具 | **16 个内置工具**（水平线 / 垂直线 / 趋势线 / 射线 / 延长线 / 水平射线 / 十字线 / 平行通道 / 斐波那契回撤与扩展 / 区间矩形 / 椭圆 / 箭头 / 文字 / 测量 / 多空仓位），按数据坐标存储与持久化；`undo / redo`、`update(id, patch)`、`serialize()` v2、`load()` 兼容 v1 数组 |
+| 盘口与深度图 | `createOrderBook`：买卖十档独立组件，结构只建一次、`update()` 只改数值与深度条宽度，自带样式与终端主题；`createDepthSeries` 画累计深度图（横轴是价格） |
+| 预警与回放 | `createAlertEngine`（价格穿越 / 区间进出 / 涨跌幅 / 指标条件 / 自定义谓词，AND/OR 组合、同根去重、日志与通知适配器）；`createReplayController` + `createReplayBar`（在不可变历史上回放，按光标 `slice()` 出截断数据） |
+| 交易执行层 | `createTradeLayer`（订单线 / 持仓线 / 止损止盈线，可拖改价、tick 吸附）、`createTradeTape`（逐笔成交）、`BrokerAdapter` 契约与保证金 / ROE / 强平纯函数 |
+| 状态 / 布局 / 对比 / 导出 | 全状态快照（`toJSON` + 交易层信封）、`createLayoutStore`、`createChartLayout`（1/2/3/4/6/8 多图网格 + 时间轴联动）、`buildCompareSeries`（绝对 / 百分比 / 倒置对比）、CSV / PNG（画线 SVG 合成）导出 |
+| 工程化 | i18n locale 注册表（8 种语言 + RTL）、无障碍数据表、双指触屏手势、数据源契约 `TradingDataProvider` + 历史分页器、会话日历与时间格式化 |
+| 外壳组件 | `createPriceLine` / `createCrosshair` / `createExtremaMarkers` / `createSessionLines` / `createSeriesLegend` / `createCountdown` / `createChartKeyboard` / `createAxisGestures` / `createChartToolbar`（三层定制 + 占带） |
+| 实时行情 | `createRealtimeHub` + topic 工厂：断线重连（退避 + 抖动）、**重连自动重放订阅**、**按帧合并**、深度增量 `seq` 对账（跳号报 `resync`）；可选 **REST 降级**（WS 断开后自动轮询快照 API，恢复即停并回补）；**解析抽象层**让不同数据格式用声明式映射接入 |
 | 终端主题 | `DARK_TERMINAL_THEME` / `LIGHT_TERMINAL_THEME`：一套 token 同时驱动图表、盘口与页面外壳的 CSS 变量 |
-| 大窗口实时流 | K 线默认走上游**列存**（`virtual: true`），实时追加走**环形缓冲**（`appendData` + `maxPoints`）：不 concat、不重建数据点，见下一节 |
+| 大窗口实时流 | K 线默认走上游**列存**（`virtual: true`），实时追加走**环形缓冲**（`appendData` + `maxPoints`）：不 concat、不重建数据点；`ice-chart` 0.30.22 + 本包 0.6.4 把百万根窗口的缩放帧与实时 tick 压到毫秒级 |
 
 ## 大窗口实时流：列存 + 环形缓冲
 
@@ -89,9 +97,13 @@ MIT License · 作者：大漠穷秋（damoqiongqiu@126.com）
 
 滚动看盘每 tick 要推 **K 线 + 量柱**两条系列。以前是两次 `appendData`，每条系列各跑一趟流水线，
 而且**中间态里两条系列天然不对齐**（第一条已经滑过去、第二条还没）——
-上游那套「类目表逐项相同就复用」的捷径在中间态里对不上。现在包进批里：
+上游那套「类目表逐项相同就复用」的捷径在中间态里对不上。现在包进批里，**且 0.6.4 起只推 K 就会自动带上量柱**：
 
 ```js
+// 现在：只推 K，同一批里自动追加 k__volume
+chart.appendData('k', [row], { maxPoints: WINDOW });
+
+// 等价于（旧写法仍可用，同 tick 再手动推同 x 的量柱会被识别为重复并忽略）
 chart.batch(() => {
   chart.appendData('k', [row], { maxPoints: WINDOW });
   chart.appendData('k__volume', [volumeRow], { maxPoints: WINDOW });
@@ -99,18 +111,54 @@ chart.batch(() => {
 ```
 
 批内只改数据 + 记账，出批跑**一次**流水线，而且它看到的是**两边都更新完**的一致状态。
-真机实测（1M 窗口 + 量柱 + 均线）：
+
+### 0.6.4：百万根窗口基线（`ice-chart` 0.30.22）
+
+`scripts/profile-1m.mjs` 对 1M 根 K 线做了分段剖面（含 CDP CPU 采样），结论记录在 `plans/perf-profile-1m.md`：瓶颈是类目轴上 raw 虚拟派生系列的可见窗口退化为全量 1M（`xMonotonic=false` → 每帧全量扫描；量柱 `drawDense` 按全量聚合），以及实时只追加 K 时 `xFrom` 点数失配退回 `String()+Map` 类目合并。内核 0.30.22 修掉这两处（类目序单调标志、band 轴可见窗口、`xFrom` 前缀别名、量柱稠密只扫可见列）后：
 
 | 口径 | 改前 | 改后 |
 | --- | --- | --- |
-| 数据路径 `stat-tick` | 7.00ms | **2.60ms** |
-| 帧 `stat-frame` | 50.0ms | 50.0ms（**不变**） |
+| 缩放 300 根静态帧（K + 量柱 + MA7/25） | 15.8–17.5ms | **1.3–1.6ms** |
+| 只推 K（nocap）tick 合计 | ~100ms | **~3.8ms** |
+| K + 量柱 + MA7/25 同批追加 tick | ~116ms | **~4.3ms** |
+| 环形稳态 tick | ~12.7ms | ~12.7ms（首转环 ~390ms 一次性） |
 
-> **诚实标注地板在哪**：一帧里的流水线已经压到 2.6ms，**帧却还是 50ms** —— 因为那一档的帧由
-> **canvas 光栅**主导（CDP 拆账：3 秒里脚本 1.5s、光栅 1.45s，样式与布局是 0）。
-> 数据不变时整页只剩 0.05s/3s，也就是说成本全在「数据更新触发的重绘」。
-> 上游已经把「增量归一化 / 类目域增量 / 点集复用 / 同帧批合并」都做了（`ice-chart` 0.30.5 → 0.30.12，
-> 见它的 `plans/incremental-pipeline.md`）；**再往下要么换引擎的重绘策略（滚动 blit），要么接受这个地板。**
+> 再往下是引擎重绘策略（整幅重绘 vs 滚动 blit）的范畴 —— 不属于本包这一层。
+
+## 工作台示例（`examples/workbench.html`）
+
+0.6.0 把 9 个批次的库能力串成了一页：**4 图网格**（1/2/4/8 预设）、**对比叠加**（百分比归一）、**布局保存 / 恢复**、**CSV / PNG 导出**（PNG 会把画线 SVG 覆盖层栅格化合成）、**预警触发日志**（价格穿越）、**回放**（按帧推进 + 播放 / 暂停）。
+
+<LiveExample
+  html="/ice-trading-chart/workbench.html"
+  height={760}
+  background="#f8fafc"
+  note="一个页面演示多图网格、对比叠加、布局存储、导出、预警与回放 —— 全部是库里的独立模块，页面只做装配。"
+/>
+
+## 真实行情：同一套机制兼容 Binance 与 OKX
+
+0.6.5 → 0.6.8 把实时层做成了「**协议可插拔、降级可选、解析可组合**」：
+
+- **REST 降级（可选）**：配了 `fallback.apiUrl`，WS 离开 `open` 超过宽限期就自动按各 topic 的快照接口轮询，走**同一条 `apply` + 按帧合并**路径写进 store；WS 恢复立即停轮询并做一次快照回补。不配则行为与纯 WS 完全一致。
+- **解析抽象层**：`createRecordParser`（声明式字段映射：别名路径 / 转换 / required / default / 批量 / skip）→ `createCandleParser` / `createDepthParser` / `createPositionParser`（WS 帧与 REST 响应**共用同一套字段映射**）→ `attachTopicParser`（挂到任意 topic，同时接管 `decode` 与 `fallback.parse`）。
+- **两个真实公共行情示例**（免 API Key、只读行情；联网真连与确定性 e2e 门禁都有）：
+
+<LiveExample
+  html="/ice-trading-chart/binance-futures.html"
+  height={780}
+  background="#0b0e11"
+  note="Binance USDⓈ-M 合约 BTCUSDT 1m：REST 历史 + market 流（kline / markPrice@1s）+ public 流（depth20@100ms）+ 盘口 + 标记价/资金费率；点「断网」看自动 REST 降级与恢复重连。"
+/>
+
+<LiveExample
+  html="/ice-trading-chart/okx-swap.html"
+  height={780}
+  background="#0b0e11"
+  note="OKX v5 永续 BTC-USDT-SWAP 1m：business 流 candle1m + public 流 books5 / mark-price / funding-rate + 文本 ping/pong 心跳 + REST 历史（最新在前需反转）；与 Binance 页共用同一套解析抽象。"
+/>
+
+两个页面只写各自的解析器，**不碰 hub / fallback / store**（下方「解析层」给出完整对照表）。
 
 ## 快速开始
 
@@ -171,15 +219,20 @@ const chart = createTradingChart('canvas-id', option, {
 });
 
 // 每 tick 一根：写一个槽位 + 挪一次起点，不 concat、不重建数据点
+// （自动量柱同批跟着走，不必再手动推 k__volume）
 chart.appendData('k', [nextBar], { maxPoints: 10000 });
 ```
 
-### 实时行情中枢（WebSocket）
+所有公开导出见下方「公开 API 摘要」。
+
+## 实时行情中枢（WebSocket）
 
 应用只给**协议**（订阅报文 / 报文解析）和**画法**，重连、订阅记账、按帧合并、快照对账都由中枢兜住：
 
 ```ts
-import { createRealtimeHub, createCandleTopic, createDepthTopic } from 'ice-trading-chart';
+import {
+  createRealtimeHub, createCandleTopic, createDepthTopic, createPositionTopic,
+} from 'ice-trading-chart';
 
 const hub = createRealtimeHub({
   clientOptions: {
@@ -190,11 +243,13 @@ const hub = createRealtimeHub({
   topics: [
     createCandleTopic({ subscribe: (p) => ({ op: 'sub', ch: `kline.${p.interval}` }), decode: (m) => (/* … */ null) }),
     createDepthTopic({ subscribe: (p) => ({ op: 'sub', ch: 'depth' }), decode: (m) => (/* … */ null) }),
+    createPositionTopic({ subscribe: () => ({ op: 'sub', ch: 'positions' }), decode: (m) => (/* … */ null) }),
   ],
   onData: (changes) => {
     for (const change of changes) {
       if (change.topic === 'kline') chart.refresh(change.data.bars());   // 一帧一次
       if (change.topic === 'depth' && change.kind === 'resync') refetchSnapshot();
+      if (change.topic === 'positions') renderPositions(change.data.list());
     }
   },
 });
@@ -203,23 +258,198 @@ hub.subscribe('kline', { symbol: 'BTCUSDT', interval: '1m' });
 hub.client.connect();
 ```
 
+它替应用兜住的四件事：
+
+- **断线重连**：指数退避 + 抖动；`online` 立刻重连、`offline` 期间不空转；传输可注入（`createSocket`）。
+- **重连即重放订阅**：订阅关系记在中枢里，每次连上自动重发。
+- **按帧合并**：同一条流一秒推几十上百次，中枢**每帧只叫醒应用一次**（`flush: 'frame'`，也可给毫秒数）。一帧内同一条 key 只有**最后一次**变更会送达：K 线的「收盘 + 起新的一根」会合并成一条 `append`，要从 `change.data.bars()` 取最后两根来对齐。
+- **快照对账**：深度增量带 `seq` / `prevSeq`，**跳号就报 `resync`**，应用据此重取快照。
+
+### REST 降级（可选）：WS 断开后自动走 API
+
+不配 `fallback` 就是纯 WS，行为完全不变。配了之后，WebSocket 离开 `open` 超过宽限期仍未连上，中枢会自动按各 topic 的快照接口轮询 REST，走**同一条 `apply` + 按帧合并**路径写进 store；WS 恢复后立即停轮询并做一次快照回补（K 线按 x 去重合并 / 盘口换快照重置 seq / 仓位整体替换）。
+
+```ts
+const hub = createRealtimeHub({
+  clientOptions: { url: 'wss://example.com/ws' },
+  topics: [candleTopic, depthTopic, positionTopic],
+  fallback: {
+    apiUrl: 'https://api.example.com',   // 基地址；或按订阅返回完整 URL 的函数
+    graceMs: 1000,                       // 断开后等多久再切轮询
+    intervalMs: 2000,                    // 轮询间隔；topic 可单独覆盖
+    maxIntervalMs: 15000,                // 连续失败退避上限
+    timeoutMs: 8000,                     // 单次请求超时
+    headers: { Authorization: 'Bearer ...' }, // 可选；也可以是函数
+    onState: (s) => setFeedMode(s.active ? 'REST 降级' : 'WS'),
+  },
+  onData: (changes) => { /* 与 WS 完全同一套消费方式 */ },
+});
+```
+
+**内置 topic 的默认 REST 约定**（不满足就传 `fallback: { path, parse, intervalMs }` 覆盖）：
+
+| topic | 默认请求 | 默认响应形状（`parse` 可换） |
+| --- | --- | --- |
+| `createCandleTopic` | `GET {apiUrl}/kline?symbol=…&interval=…` | `[...]` / `{ bars: [...] }` / `{ data: [...] }`（按 x 去重合并进 store） |
+| `createDepthTopic` | `GET {apiUrl}/depth?symbol=…` | `{ bids, asks, seq }` 或 `{ data: { … } }`；档位 `{price,size}` 或 `[price,size]`；`seq` 可写 `lastUpdateId` |
+| `createPositionTopic` | `GET {apiUrl}/positions` | `[...]` / `{ positions: [...] }` / `{ data: [...] }`（快照整体替换） |
+
+行为细节：WS 失败退避与请求超时、非 2xx、`parse` 抛错都计失败；连续失败超 `maxFailures`（默认不限）停掉该 key 等 WS 恢复；迟到的轮询响应会被 epoch 守卫丢弃；主动 `close()` 不降级（已激活的也停），重试耗尽导致的 `closed` 仍走 API；`hub.fallbackState()` 返回 `{ active, keys, failures, lastError?, reason? } | null`。
+
+### 解析层：自定义数据格式（WS 推送 + REST 轮询）
+
+不同行情源的字段名、嵌套结构、是否批量、REST 包装都不一样 —— 解析被抽象成**可组合的三层**，同一份字段映射同时服务 WS 帧与 REST 响应：
+
+```ts
+import {
+  createRecordParser, parseNumber, parseTimestamp,
+  createCandleParser, createCandleTopic, createRealtimeHub,
+} from 'ice-trading-chart';
+
+// ① 声明式字段映射：任意来源对象/元组 → 规范对象
+const parseBar = createRecordParser({
+  x: { from: 't', parse: (v) => String(parseTimestamp(v)), required: true },
+  at: { from: 't', parse: (v) => parseTimestamp(v), required: true },
+  o: { from: 'o', parse: parseNumber, required: true },
+  h: { from: ['h', 'high'], parse: parseNumber, required: true },
+  l: { from: 'l', parse: parseNumber, required: true },
+  c: { from: 'c', parse: parseNumber, required: true },
+  v: { from: 'v', parse: (v) => parseNumber(v) ?? 0 },
+});
+
+// ② 领域解析器：WS 帧 + REST 响应共用同一个 bar 映射
+const candles = createCandleParser({
+  match: (m) => m?.type === 'kline',
+  message: (m) => ({ key: `${m.symbol}:${m.interval}`, bar: m.bar, closed: m.closed === true }), // 也可数组
+  bar: parseBar,                             // context.source 区分 ws / rest
+  rows: (body) => body?.data?.list ?? null,  // REST → 原始 K 线源列表
+  refine: (bar) => (bar.c > 0 ? bar : null), // 两侧统一后处理：返回 null 丢弃
+});
+
+// ③ 挂到 topic：旧 decode / fallback.parse 被自动接管
+const topic = createCandleTopic({
+  subscribe: (p) => ({ op: 'sub', channel: `kline.${p.interval}`, symbol: p.symbol }),
+  parser: candles,
+  fallback: { path: '/api/klines' },
+});
+```
+
+| 抽象 | 导出 | 说明 |
+| --- | --- | --- |
+| 值工具 | `getPath` / `parseNumber` / `parseTimestamp` / `maybeJson` / `asArray` / `parseRows` | 嵌套路径（`'k.c'` / `'[0]'`）、严格数值、时间单位（ms/s/us/auto/ISO）、双重 JSON 字符串、批量映射 |
+| 字段映射 | `createRecordParser(schema, options?)` | `from` 路径/函数/备选数组、`parse` 转换、`required`/`default`、`transform` 丢弃、`onInvalid: 'skip'` + `onError`、`.many()` 批量；失败抛 `RealtimeParseError`（带 `field`/`index`） |
+| K 线解析器 | `createCandleParser({ match?, message, bar?, rows?, snapshot?, refine? })` | `message` 返回 `{ key, bar, closed? }`（或数组）；`bar` 是 WS/REST 共用字段映射；`snapshot` 优先于 `rows + bar` |
+| 深度解析器 | `createDepthParser({ match?, message, snapshot?, level?, refine? })` | `message` 返回 `{ key, type?: 'snapshot'\|'diff', seq, prevSeq?, bids?, asks? }`；默认档位认 `[price,size]` 与 `{price,size}` |
+| 仓位解析器 | `createPositionParser({ match?, message, snapshot?, item?, refine? })` | WS upsert / REST 全量替换（`{ positions, replace: true }`）共用 `item` 映射 |
+| 自定义 topic | `attachTopicParser(topic, parser)` | 把任意 `{ message, snapshot? }` 解析器挂到自定义 topic；`message` 支持数组批量 |
+| 兼容旧写法 | `decode(message)` 仍可用，现在也支持返回**数组** | `fallback.parse(body, ctx)` 仍可覆盖 |
+
+解析失败会抛 `RealtimeParseError`，hub 交给 `onError` 并隔离该条：WS 推送里坏帧不影响同帧其它 topic；REST 轮询里解析失败计入失败退避。`parser.snapshot` 不存在且未给 `fallback.parse` 时，该 topic 不参与 REST 降级轮询。
+
+**同一套机制兼容两种真实协议**（两个示例页只写各自的解析器，不碰 hub / fallback / store）：
+
+| 差异点 | Binance USDⓈ-M 合约 | OKX v5 永续 | 落在哪个抽象上 |
+|---|---|---|---|
+| REST 包装与顺序 | 裸 12 元组数组、时间升序 | `{ code:'0', data:[...] }`、**最新在前** | `createCandleParser.rows`（OKX 反转） |
+| 蜡烛字段 | WS `k` 对象与 REST 12 元组不同；量在 index 5 | WS / REST 同一种 9 元组；量取 `volCcy` index 6 | `createRecordParser`：Binance 写两份、OKX 一份两侧复用 |
+| WS 分组 | `market`（kline/markPrice）/ `public`（depth20）两条连接 | `business`（candle1m）/ `public`（books5/mark-price/funding-rate）两条连接 | 两个 hub，同一套 `RealtimeHub` |
+| 帧包装 | combined `{stream,data}` + 订阅回执 `{result,id}` | `{arg,data}` + `event:'subscribe'` 回执 | `match/message` 里的 unwrap |
+| 批量帧 | kline 单根 | `candle` 一帧可多根且可能倒序 | `message` 返回数组 + 排序后交 hub 批量 `apply` |
+| 盘口 | `depth20@100ms` 20 档全量快照（`seq=u`） | `books5` 5 档全量快照，档位 4 列元组（`seq=seqId`） | 同一个 `createDepthParser`（默认档位取前两列）+ REST `snapshot` |
+| 标记价 / 资金费率 | 自定义 topic + `premiumIndex` REST | WS `mark-price`/`funding-rate` 与 REST `data[0]` 同形 | `attachTopicParser` + 两侧共用 record parser |
+| 心跳 | 浏览器原生 WS ping/pong | 文本 `ping` / `pong` | `clientOptions.encode/decode` + `heartbeat` |
+
+## 指标框架（描述符驱动）
+
+指标不再是一个个写死的 option 构造函数：注册表里的**描述符**声明参数表与计算，控制器负责叠加/副图装配、预热期对齐、按可见窗口算副图轴域，参数表单和选择器都由 schema 自动生成。
+
+```ts
+import { createIndicatorController, registerIndicator, sma } from 'ice-trading-chart';
+
+registerIndicator({
+  id: 'ma-fast',
+  title: 'MA Fast',
+  kind: 'overlay',
+  params: [{ id: 'period', label: '周期', type: 'number', default: 5, min: 1, integer: true }],
+  compute(input, params) {
+    return { series: [{ key: 'ma', label: `MA(${params.period})`, data: sma(input.close, Number(params.period)), style: 'line' }] };
+  },
+});
+
+const indicators = createIndicatorController({
+  getCandles: () => candleSeries,            // 只喂真实 K（不要未来空位）
+  getVisibleCandles: () => visibleSeries,    // 可选：副图轴域按可见窗口算
+  upColor: '#0ecb81',
+  downColor: '#f6465d',
+  onChange: () => stack.refresh(),
+});
+indicators.add('macd');
+const overlays = indicators.overlaySeries();
+const pane = indicators.paneBuild('indicator');
+```
+
+内置 **24 个指标**：`ma / ema / boll / macd / rsi` + `wma / vwma / smma / atr / psar / supertrend / keltner / donchian / ichimoku / kdj / stochrsi / cci / adx / willr / roc / obv / mfi / vwap / pivot`。另有 `volumeProfile(source, { bins, lookback, valueAreaRatio })` 做价格水平统计（不占时间轴）。每个指标都是纯函数 + 描述符，可叠加多个副图指标到同一块 pane。
+
+## 画线：16 工具 + N 点框架
+
+`createDrawingLayer(chart, options)` 是 SVG 覆盖层，按数据坐标存储与持久化：
+
+```ts
+const layer = createDrawingLayer(chart, { container, defaultStyle: '…' });
+layer.setTool('trend');                 // hline / vline / trend / ray / extended / hline_ray /
+                                        // crossline / channel / fib / fib_ext / rect / ellipse /
+                                        // arrow / text / measure / position
+layer.undo();                           // 快照栈，默认上限 100；拖拽结束才入历史
+layer.update(id, { color: '#f0b90b', locked: true });
+const saved = layer.serialize();        // { version: 2, items }
+layer.load(saved);                      // 同时接受 v2 与 v1 数组，丢弃非法项
+```
+
+自定义工具只需 `registerDrawingTool({ kind, requiredPoints, geometry(points, ctx, drawing), draw })`。
+
 ## 公开 API 摘要
 
 | 导出 | 用途 |
 | --- | --- |
-| `createTradingChart(target, option, extras?, chartOptions?)` | 建图（注册系列 + 补齐 option），返回标准 `ICEChart` 实例 |
+| `createTradingChart(target, option, extras?, chartOptions?)` | 建图（注册系列 + 补齐 option + 自动量柱跟随）；`extras.pricePrecision` 定报价小数位 |
 | `toTradingOption(option, extras?)` | 只做 option 补齐，自己调 `createChart` 时用 |
-| `readOhlc(raw, option?)` / `hasOhlc` | 数据项 → `[开, 收, 低, 高]` |
-| `computePriceRange(seriesList, { padding? })` | 含影线的价格轴范围 |
-| `computeVolumeRange(values, ratio?)` / `buildVolumeSeries(source, option?)` | 成交量轴域与系列 |
-| `createPaneStack(container, specs, options)` | 真副图：多实例 + 联动 + 横向对齐 |
-| `createOverlaySeries` / `createMacdPaneOption` / `createRsiPaneOption` | 指标 option 构造（纯函数在 `sma` / `ema` / `bollinger` / `macd` / `rsi`） |
-| `createDrawingLayer(chart, options)` | 画线图层（SVG 覆盖层，数据坐标持久化） |
-| `createOrderBook(container, options)` | 盘口组件（买卖十档，自带样式与深度条） |
-| `createRealtimeClient` / `createRealtimeHub` / `createCandleStream` / `createDepthStore` / `createPositionStore` | 实时行情：连接生命周期 + 多 topic 中枢 + K 线 / 深度 / 仓位存储 |
-| `zoomValueAxis` / `panTimeAxis` / `zoomTimeAxis` / `resetAutoScale` | 标尺与键盘的视图控制（标尺双击自适应、滚轮缩放、上下拖缩放） |
-| `DARK_TERMINAL_THEME` / `LIGHT_TERMINAL_THEME` | 终端主题预设（一套 token 驱动图表 / 盘口 / 外壳） |
-| `formatPrice` / `formatVolume` / `formatSigned` / `formatPct` | 数字格式化（报价口径固定小数位，不去尾随 0） |
+| `readOhlc(raw, option?)` / `hasOhlc` / `createOhlcTooltipFormatter` / `createOhlcReadout` | 四价读取、OHLC（+量）提示框、抬头读数 |
+| `computePriceRange` / `computeVolumeRange` / `buildVolumeSeries` / `buildVolumeItem` / `readCandleX` | 影线量程、成交量轴域与系列、单根量柱项 |
+| `createPaneStack(container, specs, options)` / `setPaneVisible` / `isPaneVisible` | 真副图栈：多实例 + 联动 + 横向对齐 + 隐藏块 + 工具条占带 |
+| `createIndicatorController` / `registerIndicator` / `getIndicator` / `listIndicators` / `unregisterIndicator` | 指标注册表与控制器（参数归一化、副图轴域、可见窗口量程） |
+| `createIndicatorSettingsForm` / `createIndicatorPicker` / `createToolbarIndicatorHost` / `createMemoryPresetStore` / `createLocalStoragePresetStore` | 参数表单、指标选择器、工具条适配、参数模板 |
+| `sma` / `ema` / `stdev` / `bollinger` / `macd` / `rsi` / `wma` / `vwma` / `smma` / `atr` / `psar` / `superTrend` / `keltner` / `donchian` / `ichimoku` / `kdj` / `stochRsi` / `cci` / `adx` / `williamsR` / `roc` / `obv` / `mfi` / `vwap` / `pivotPoints` / `volumeProfile` | 指标纯函数（预热期 `null`）与价格水平统计 |
+| `createDrawingLayer` / `DRAWING_KINDS` / `registerDrawingTool` / `getDrawingTool` / `listDrawingTools` / `requiredPoints` | 画线图层（16 工具、undo/redo、update、v2 序列化）与工具注册表 |
+| `registerChartType` / `getChartType` / `listChartTypes` / `expandTradingSeries` / `heikinAshiData` | 图表类型注册表（12 种 `renderAs`、Heikin Ashi 派生、辅助系列） |
+| `createOrderBook` / `createDepthSeries` / `cumulativeDepth` / `depthPriceRange` | 盘口组件与累计深度图 |
+| `createChartToolbar` / `createPriceLine` / `createCrosshair` / `createExtremaMarkers` / `createSessionLines` / `createSeriesLegend` / `createCountdown` / `createChartKeyboard` / `createAxisGestures` | 工具条与图表外壳组件（DOM 覆盖层） |
+| `createRealtimeClient` / `createRealtimeHub` / `resolveApiUrl` | 实时行情：连接生命周期 + 多 topic 中枢 + 可选 `fallback` REST 降级 |
+| `createCandleTopic` / `createDepthTopic` / `createPositionTopic` / `attachTopicParser` | 内置 topic 工厂（`parser` 或旧 `decode`，支持数组）与自定义 topic 挂载 |
+| `createCandleParser` / `createDepthParser` / `createPositionParser` / `createRecordParser` / `parseRows` / `getPath` / `parseNumber` / `parseTimestamp` / `maybeJson` / `asArray` / `RealtimeParseError` | 解析抽象层（字段映射 + 领域解析器 + 值工具） |
+| `createCandleStream` / `createDepthStore` / `createPositionStore` | K 线 / 深度 / 仓位存储（增量、对账、合并） |
+| `createAlertEngine` / `priceCross` / `rangeAlert` / `changePctAlert` / `indicatorAlert` / `createBrowserNotificationNotifier` / `createWebhookNotifier` | 预警引擎、条件构造糖与通知适配器 |
+| `createReplayController` / `createReplayBar` | 回放控制器与回放条 UI |
+| `createTradeLayer` / `createTradeTape` / `BrokerAdapter` / `unrealizedPnl` / `positionMargin` / `positionRoe` / `liquidationPrice` / `estimatedMargin` / `snapToTick` | 交易执行层与交易数学纯函数 |
+| `captureChartState` / `applyChartState` / `isChartState` / `cloneChartState` / `createLayoutStore` / `createChartLayout` / `buildCompareSeries` / `indexTo100` / `exportChartCSV` / `exportChartPNG` / `serializeDrawingSVG` | 状态快照、布局存储、多图网格、对比叠加、CSV / PNG 导出 |
+| `registerLocale` / `resolveLocale` / `getLocale` / `listLocales` / `isRtlLocale` / `applyLocale` / `messagesForLocale` / `createA11yDataTable` / `createTouchGestures` / `createHistoryPager` / `TradingDataProvider` | i18n、无障碍数据表、触屏手势、数据源契约与历史分页 |
+| `formatMarketTime` / `createTimeFormatter` / `createSessionCalendar` | 时区感知时间格式化与会话日历 |
+| `resetAutoScale` / `zoomValueAxis` / `beginValueAxisScale` / `applyValueAxisScale` / `panTimeAxis` / `zoomTimeAxis` | 标尺与键盘的视图控制（双击自适应、滚轮 / 拖拽缩放、时间轴平移缩放） |
+| `formatPrice` / `formatVolume` / `formatSigned` / `formatPct` / `formatPctFixed` / `amplitudePct` / `createIntlNumberFormat` | 数字与市场指标格式化 |
+| `DARK_TERMINAL_THEME` / `LIGHT_TERMINAL_THEME` / `resolveTerminalTheme` / `terminalThemeToChartTheme` / `applyTerminalTheme` / `ZH_TERMINAL_MESSAGES` / `EN_TERMINAL_MESSAGES` / `resolveTerminalMessages` | 终端主题、主题桥、文案目录 |
+
+> 完整签名与类型见各源文件的 TSDoc，以及仓库 `README.md` 的「公开 API」表；本页只做导航。
+
+## 示例页（`examples/`）
+
+| 页面 | 演示内容 |
+| --- | --- |
+| `terminal.html` | 完整合约终端：K 线 + 量 + 副图栈、指标面板（24 指标可开 / 关、参数可改）、画线 16 工具、盘口 + 最新成交 + 下单面板、图表类型 / 价格轴右键菜单（线性 / 对数 / 百分比 / 指数 100 / 倒置）、i18n / 主题 / 涨跌配色、REST 形状的模拟网关（断线重连 + 序列号对账） |
+| `workbench.html` | 多图网格（1/2/4/8）、对比叠加、布局保存 / 恢复、CSV / PNG 导出（画线层合成）、预警触发日志、回放 |
+| `streaming-candles.html` | 大窗口 K 线流：环形追加 vs 全量 `setOption` 对比 |
+| `binance-futures.html` | Binance USDⓈ-M 合约 BTCUSDT 1m 真实公共行情：REST 历史 + market/public 两条 WS（kline / markPrice@1s / depth20@100ms）+ 盘口 + 标记价/资金费率 + 断网 REST 降级 / 恢复重连（`scripts/verify-binance-live.mjs` 真连验证） |
+| `okx-swap.html` | OKX v5 永续 BTC-USDT-SWAP 1m 真实公共行情：business/public 两条 WS（candle1m / books5 / mark-price / funding-rate）+ 文本 ping/pong 心跳 + REST 历史（最新在前需反转）+ 断网 REST 降级 / 恢复重连（`scripts/verify-okx-live.mjs`） |
+
+示例页加载的是 `dist/`，改了 `src` 必须先 `npm run build` 再用浏览器看。
 
 ## AI Agent 接入：JSON DSL
 

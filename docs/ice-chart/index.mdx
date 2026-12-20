@@ -10,13 +10,13 @@ keywords:
 ---
 import LiveExample from '@site/src/components/LiveExample';
 
-# ice-chart · 交互式图表库（当前 v0.30.12）
+# ice-chart · 交互式图表库（当前 v0.30.22）
 
-:::info 🧩 应用层 · 基于 ice-render 引擎 v4.3.0 封装（当前 v0.30.12）
+:::info 🧩 应用层 · 基于 ice-render 引擎 v4.3.1 封装（当前 v0.30.22）
 本页属于 ice-render 家族的**应用层**产品：图表层只声明「数据 → 像素 → 语义事件」，命中测试与事件派发全部交给引擎内核。想了解底层引擎本身，请看左侧「ice-render 引擎」分组。
 :::
 
-**ice-chart 是构建在 ice-render 引擎之上的交互式图表库（当前 `@damoqiongqiu/ice-chart` v0.30.12）。** 它不是「把数据画成图」的又一个图表库——命中测试、事件派发、嵌套坐标系、脏矩形局部重绘**全部交给 ice-render 引擎**，图表层只负责把「数据 ↔ 像素 ↔ 语义事件」这三件事打通。
+**ice-chart 是构建在 ice-render 引擎之上的交互式图表库（当前 `@damoqiongqiu/ice-chart` v0.30.22）。** 它不是「把数据画成图」的又一个图表库——命中测试、事件派发、嵌套坐标系、脏矩形局部重绘**全部交给 ice-render 引擎**，图表层只负责把「数据 ↔ 像素 ↔ 语义事件」这三件事打通。
 
 于是**悬停高亮、点击下钻、框选缩放、缩放平移、图例联动、跨图联动、键盘导航都是内建能力**，而不是事后打补丁的插件——因为每一个系列组件都实现了 `containsLocalPoint`，把「画出来什么样」和「点得到哪里」统一在同一份像素缓存里。
 
@@ -44,7 +44,8 @@ MIT License · 作者：大漠穷秋（damoqiongqiu@126.com）
 
 | 能力 | 说明 |
 | --- | --- |
-| 图表类型 | 折线 / 面积 / 柱状 / 堆叠柱 / 饼 / 玫瑰 / 雷达 / 仪表盘 / 漏斗 / 水位球 / 散点 / 气泡 / 箱线 / 桑基 / 关系图 / 树图 / 热力 / 时序等，均基于 ice-render 图元 |
+| 图表类型 | 折线 / 面积 / 柱状 / 堆叠柱 / 饼 / 玫瑰 / 雷达 / 仪表盘 / 漏斗 / 水位球 / 散点 / 气泡 / 箱线 / 小提琴 / 蜂群 / 六边形分箱 / 桑基 / 关系图 / 树图 / 热力 / 日历热力 / 多轴分类流 / 时序等，均基于 ice-render 图元；支持面板矩阵 `option.matrix`（小倍数 / 边际分布） |
+| 数值轴变换 | `percent`（相对基期百分比）/ `indexed`（基期 100）/ `invert`（倒置）+ `baseValue`；真刻度（在变换空间取整再换回原值），`dataZoom.sliderY` 支持 y 方向滑块 |
 | 内建交互 | 悬停高亮 + 压暗其它系列、点击下钻、框选缩放、滚轮缩放、拖拽平移、图例联动、跨图联动、键盘导航——命中由引擎承担，0 插件成本 |
 | 设计语言 | 直接采用 Bootstrap 5 调色板与令牌（`--bs-border-radius`、`--bs-body-font-family` 等）；**数据系列配色与引擎共用一份**（`CHART_PALETTE` 直接 import 引擎的 `FAMILY_PALETTE`），换肤只需覆盖 `theme.colorPalette` 或派生 `BOOTSTRAP_TOKENS` |
 | 大屏脚手架 | `dash-kit` 1~12 列栅格 + 一套空间利用率审计（墨迹横向占宽 / 图形直径占分配直径门禁），避免「右侧浪费太多」 |
@@ -77,6 +78,15 @@ MIT License · 作者：大漠穷秋（damoqiongqiu@126.com）
   多系列逐系列 `setData` **45.4 → 10.4ms/tick**、只换视窗 **3.4 → 1.0ms/tick**。
 - 顺带修掉一条真 bug：类目域的缓存键原来只按「点数 + 首末 x」记，
   **中间被换掉会命中过期的域**（类目轴上凭空少 / 多一个类目），现在按数据数组身份记。
+
+机制与边界见仓库里的架构文档：[`docs/README.md`](https://github.com/ice-render/ice-chart/blob/main/docs/README.md)（10 篇，带目录与编号）。
+:::
+
+:::info 0.30.13 → 0.30.22 值得注意的点（新图表类型 + 轴变换 + 类目性能）
+- **新图表类型**：小提琴 `violin` + 蜂群 `beeswarm`（0.30.13，可与 `boxplot` 叠成雨云图）、六边形分箱 `hexbin`（0.30.14，命中 O(1)）、日历热力 `calendar`（0.30.16）、多轴分类流 `alluvial`（0.30.16，表的分面）；`option.matrix` 面板矩阵（0.30.13）+ 每行独立 y 轴（0.30.15，边际分布 `joint-plot` 是组合写法）。
+- **交互细节**：桑基节点可在本列上下拖拽重排（0.30.18）；`pan.mode: 'viewport'` 拖拽平移画布视图、关系图标签自动避让 `placeGraphLabels` / `graph.label`（0.30.17）；`xAxis.edgeLabelPadding` 末刻度不再顶到画布边（0.30.19）。
+- **数值轴变换**（0.30.20 / 0.30.21）：`percent` / `indexed` / `invert` + `baseValue`；`TransformScale` 的域仍是原始值，刻度在百分比空间按 1/2/2.5/5 细梯子取整再换回原值（真刻度，不是只改标签）。
+- **类目轴虚拟派生系列性能**（0.30.22）：`SeriesRawPoints.categoryMonotonic` + band 轴可见窗口二分；`BarSeries` 稠密判定/聚合/绘制/命中全部按可见窗口（并修正缩放时按全量聚合的失真）；`xFrom` 在派生系列落后于来源时按类目前缀别名；`rawAccessors` 共用 scratch。1M 根缩放 300 根（K+量柱+MA7/25）单帧 16–20ms → **~1.4ms**。
 
 机制与边界见仓库里的架构文档：[`docs/README.md`](https://github.com/ice-render/ice-chart/blob/main/docs/README.md)（10 篇，带目录与编号）。
 :::
@@ -237,7 +247,7 @@ if (diagnostics.length === 0) {
   background="#f8fafc"
 />
 
-## 示例画廊（全部可实时把玩，仓库共 32 个）
+## 示例画廊（全部可实时把玩，仓库共 37 个）
 
 下面这些不是截图，是文档内实时跑起来的 ice-chart 运行时——覆盖主流图表类型，外加两个「引擎卖点」演示（大数据局部重绘、跨图联动）。拖一拖、框选一下、悬停看十字准星：
 
@@ -284,6 +294,24 @@ if (diagnostics.length === 0) {
 ### 十万级：虚拟化前后对照
 
 <LiveExample html="/ice-chart/large-data-virtual.html" height={520} note="同一份数据的三种存法（普通 / 列存 / 惰性原始点）在构建、堆、命中和滚动上的实测对照" />
+
+### 新增类型：小提琴 / 蜂群 / 六边形分箱
+
+<LiveExample html="/ice-chart/distribution.html" height={520} note="小提琴（displays）/ 蜂群 / 雨云图：密度是纯函数，避让在像素空间" />
+
+<LiveExample html="/ice-chart/hexbin.html" height={500} note="六边形分箱：点云聚到蜂窝格，命中 O(1)，交互单位是格子" />
+
+### 日历热力 / 多轴分类流
+
+<LiveExample html="/ice-chart/calendar.html" height={500} note="日历热力：一行一天（周为列、星期为行），UTC 日期语义" />
+
+<LiveExample html="/ice-chart/alluvial.html" height={500} note="多轴分类流：一张表的分面（轴线 + 流量带 + 重心排序）" />
+
+### 面板矩阵 / 边际分布
+
+<LiveExample html="/ice-chart/joint-plot.html" height={560} note="边际分布：组合写法，不需要新类型；每行画自己那根 y 轴" />
+
+<LiveExample html="/ice-chart/matrix.html" height={520} note="option.matrix 面板矩阵（小倍数）" />
 
 ### 跨图联动
 
