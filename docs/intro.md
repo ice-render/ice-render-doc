@@ -11,7 +11,7 @@ keywords:
   - "零依赖"
   - "ICE Render"
 ---
-# ICE Render · 雪花渲染器（当前 v4.3.1）
+# ICE Render · 雪花渲染器（当前 v4.3.2）
 
 **ICERender** 是一个用纯 TypeScript 编写的 Canvas 2D 交互图形渲染引擎，面向 ER 图、流程图、拓扑图等图编辑场景。它借鉴了 React 的组件模型与 W3C 的事件模型，提供嵌套坐标系、序列化、动画与 Visio 风格连接线，运行时零依赖（gl-matrix 在构建期内联）。
 
@@ -93,8 +93,9 @@ ICE 系列原生对接 **AG-UI** 协议：Agent 的事件流（`run started` / `
 - **生命周期**：`ICE.destroy()` 与幂等 `init()`（可直接传 `HTMLCanvasElement` / `CanvasRenderingContext2D`），适配 React StrictMode 双挂载与 SPA 卸载重挂，销毁后可重新 init
 - **工程化**：170+ 个测试套件（含渲染 / 交互 / 序列化 / 动画 / 虚拟化）、Playwright 视觉回归、四套性能/内存微基准、publint + attw 发布门禁
 
-## 4.3.1 新特性速览（连线标签旋转 + 4.3.0 出图通道）
+## 4.3.2 / 4.3.1 新特性速览（脏矩形放宽 + 连线标签旋转 + 4.3.0 出图通道）
 
+- **4.3.2**：dirty-rect 局部重绘放宽三处「一直回退全量」的门槛（`ice-web-components` 的 gallery 页帧中位 **66.6ms → 16.7ms**）：① `stylePaintPad` 给文本加 `TEXT_INK_PAD_RATIO=0.4`（+2px）字号余量罩住 `textBaseline: bottom` / 斜体 / 描边的墨迹溢出，常规脏文本可走局部重绘（粗描边 `stroke && lineWidth>1` 与编辑态仍保守回退）；② 干净的带阴影/半透明描边大块不透明容器（如占满页的卡片面板），若脏区完全落在其「不透明内核」（快照盒内缩 `pad + 圆角 + 2px`）则放行，不再让全页 panel 与任何小脏区相交就回退全量；③ `ICEText.setText` 同值写入不置脏。详见 [04 · 渲染与性能](/docs/architecture/rendering-performance)。
 - **4.3.1**：连线标签新增旋转入口 `style.label.angle`（弧度，绕标签中心，与 `arrowAngel` 同一口径；竖线上的长标注转 90° 后不再横向压线）。`__labelMetrics()` 返回旋转后的 AABB（脏区擦除 / 离屏缓存范围按 AABB 算，旋转后不留残影），绘制与 SVG 导出（`<g transform="rotate(...)">`）同源；非法角度按 0 处理、默认不写这个键。详见 [07 · 交互与动画](/docs/architecture/interaction-animation) 与 [06 · 序列化](/docs/architecture/serialization)。
 
 ## 4.3.0 新特性速览（出图通道：子树渲染 + 路径记录器不再"静默不上屏"）
@@ -209,7 +210,7 @@ ice-render 是**引擎底座**；下表其余项目都是**基于它封装的应
 
 | 层级 | 项目 | 说明 |
 |---|---|---|
-| 引擎 | [ice-render](https://www.npmjs.com/package/ice-render) | 核心引擎（本站文档，当前 **v4.3.1**） |
+| 引擎 | [ice-render](https://www.npmjs.com/package/ice-render) | 核心引擎（本站文档，当前 **v4.3.2**） |
 | 引擎（DSL） | [ice-render-dsl](https://www.npmjs.com/package/ice-render-dsl) | **引擎级** JSON-first DSL 层，让 AI Agent 无需学习命令式 API 即可驱动引擎 |
 | 应用 | [ice-chart](https://www.npmjs.com/package/@damoqiongqiu/ice-chart) | 基于引擎的交互式图表库（折线 / 饼 / 雷达 / 桑基 / 关系图等），命中测试与交互全部由引擎承担（当前 **v0.30.22**）；更新流水线已增量维护（一遍归一化 / 类目域增量 / 点集复用）+ `chart.batch()` 同帧批合并；0.30.20+ 新增 `percent` / `indexed` / `invert` 轴，0.30.22 修正类目轴虚拟派生系列的可见窗口（1M 根缩放单帧 16–20ms → ~1.4ms） |
 | 应用 | [ice-trading-chart](https://www.npmjs.com/package/ice-trading-chart) | 构建在 **ice-chart** 之上的交易语义层（当前 **v0.6.8**）：K 线（12 种渲染形态）/ 24 个内置指标与控制器 / 16 种画线工具 / 盘口 / 多图布局·对比·导出 / 预警与回放 / 交易层 / 实时行情（WS 断线自动 REST 降级 + 解析抽象层）；列存与环形缓冲支撑十万到百万根实时流 |

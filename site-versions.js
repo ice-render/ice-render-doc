@@ -5,12 +5,12 @@
 // 版本值取自 2026-12-20 家族版本现状盘点；若某包已发新版本，在此处 bump 即可。
 module.exports = {
   // 渲染引擎内核（本站核心，也是所有应用层的地基）
-  iceRender: '4.3.1',
+  iceRender: '4.3.2',
   // 应用层产品
   entityDesigner: '0.13.0',
   iceChart: '0.30.22',
   iceTradingChart: '0.6.8',
-  iceWebComponents: '1.22.5',
+  iceWebComponents: '1.22.6',
   // DSL 兄弟包（ice-chart / ice-entity-designer 落地页与生态表引用）
   iceChartDsl: '0.6.5',
   entityDesignerDsl: '0.0.38',
