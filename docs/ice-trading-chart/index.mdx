@@ -14,13 +14,13 @@ keywords:
 ---
 import LiveExample from '@site/src/components/LiveExample';
 
-# ice-trading-chart · 交易图表库（当前 v0.6.9）
+# ice-trading-chart · 交易图表库（当前 v0.6.10）
 
-:::info 🧩 应用层 · 基于 ice-chart v0.30.22 + ice-render 引擎 v4.3.2 封装（当前 v0.6.9）
+:::info 🧩 应用层 · 基于 ice-chart v0.30.22 + ice-render 引擎 v4.3.2 封装（当前 v0.6.10）
 本页属于 ice-render 家族的**应用层**产品，而且是家族里少见的「**同层再封装**」：`ice-trading-chart → ice-chart → ice-render` 是**单向**依赖，图表库不知道「交易」这件事存在。想了解底层引擎本身，请看左侧「ice-render 引擎」分组。
 :::
 
-**ice-trading-chart 是构建在 `ice-chart` 之上的交易语义层（当前 `ice-trading-chart` v0.6.9）。** 命中测试、事件派发、缩放平移、跨图联动、序列化全部沿用 `ice-chart` / `ice-render`；本包只加交易这一层：K 线的解析与命中、OHLC 提示框、**含影线**的价格轴量程、成交量副图、真副图栈与指标框架、盘口、画线工具、预警与回放、交易执行层、以及**带 REST 降级的实时行情中枢与解析抽象层**。
+**ice-trading-chart 是构建在 `ice-chart` 之上的交易语义层（当前 `ice-trading-chart` v0.6.10）。** 命中测试、事件派发、缩放平移、跨图联动、序列化全部沿用 `ice-chart` / `ice-render`；本包只加交易这一层：K 线的解析与命中、OHLC 提示框、**含影线**的价格轴量程、成交量副图、真副图栈与指标框架、盘口、画线工具、预警与回放、交易执行层、以及**带 REST 降级的实时行情中枢与解析抽象层**。
 
 它为什么值得单独一个包：**通用图表库不该认识盘口**。把「交易」的语义（四价、影线、量、档位、主题色、文案）收敛在这一层之后，`ice-chart` 里既没有「涨跌色」也没有「买卖十档」，而交易应用拿到的又是一个**标准的 `ICEChart` 实例** —— `chart.on(…)` / `chart.setData(…)` / `chart.toJSON()` 的用法与直接用 `ice-chart` 完全一致。
 
@@ -124,6 +124,10 @@ chart.batch(() => {
 | 环形稳态 tick | ~12.7ms | ~12.7ms（首转环 ~390ms 一次性） |
 
 > 再往下是引擎重绘策略（整幅重绘 vs 滚动 blit）的范畴 —— 不属于本包这一层。
+
+### 0.6.10：K 线流热路径 / 图例 DOM 复用 / 时区与会话日历
+
+`CandleStream` 补了 `recent(n)`（只要最后几根时不再整条流拷贝，终端示例每帧取最后两根改成它）、封顶淘汰改为头部偏移 O(1)（不再每根 `splice` 搬数组）、`load()` 对有序历史走线性归并（乱序快照仍退回 Map + sort）；`createSeriesLegend.refresh()` 按 series id 复用节点（不再每帧 `innerHTML = ''` 重建）；`formatMarketTime` / `createTimeFormatter` 内部缓存 `Intl.DateTimeFormat`。终端示例脚注新增**时区下拉**（本地 / UTC / 上海 / 纽约）与**会话状态**（`createSessionCalendar` 演示时段 09:30–15:00）：切时区按绝对时刻重拼类目 key，轴标签 / 准星 / 时钟一起换。
 
 ### 0.6.9：指标控制器按数据快照缓存（10k × 5 指标刷新 ≈10.1ms → 5.9ms）
 
